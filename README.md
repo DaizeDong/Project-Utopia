@@ -1,63 +1,46 @@
-# Project Utopia — Academic Benchmark for LLM Long-Horizon Planning
+# Project Utopia
 
-A **headless, deterministic, multi-resource simulation harness** for evaluating large language models on long-horizon planning and resource-allocation tasks. The harness exposes **four LLM decision channels** that orchestrate a fixed deterministic tool surface (A\*, Boids, FSM intent applier, build planner), scored by **five academic dimension plugins** through a 4-layer metric stack (per-tick → DimensionNormalizer → MeltingPot sandwich + Crafter geometric mean → Bayesian Beta-Binomial + HELM Mean Win Rate).
+A Python benchmark for evaluating how large language models plan over long horizons and allocate resources in a seeded colony simulation.
 
-> Companion docs:
-> [`docs/ai-research/paper-framework.md`](docs/ai-research/paper-framework.md) (paper structure + C1-C4 claims) ·
-> [`docs/ai-research/python-migration-conventions.md`](docs/ai-research/python-migration-conventions.md) (design rationale) ·
-> [`docs/ai-research/design-audit-decisions.md`](docs/ai-research/design-audit-decisions.md) (RC3 audit findings)
+English | [简体中文](README_CN.md)
 
-## Why this benchmark
+The benchmark splits decisions across four channels. One sets long-term colony goals, another chooses the colony's next action, and the other two direct world events and set priorities for groups of workers. Five scoring plugins cover resource allocation, group behavior, memory, token efficiency and coordination between channels.
 
-Existing LLM-agent benchmarks are mostly single-agent web/coding tasks (AgentBench, GAIA, WebArena, TheAgentCompany) or single-tool-choice agents (Toolformer, Gorilla, ToolLLM). Neither captures **multi-channel orchestration of a fixed tool surface under stale long-horizon context** — the failure mode of production agent systems. Project-Utopia operates the LLM strictly above a deterministic tool layer at three nested cadences (~5–90 s), with token cost decoupled from world size, schema-validated directives, and three-tier reproducibility.
+| Benchmark | Agent Task |
+| --- | --- |
+| Project Utopia | Coordinate colony decisions across four channels as resources and goals change. |
+| [Crafter](https://github.com/danijar/crafter#evaluation) | Control a character in a survival game and unlock 22 achievements. |
+| [WebArena](https://github.com/web-arena-x/webarena) | Complete browser tasks on self-hosted websites. |
 
-Highlights:
+## Quick Start
 
-- 4-channel `AgentAdapter` contract (any LLM via `litellm`)
-- Schema-validated tool-grounded directives (pydantic v2 + idempotent Guardrails)
-- Token / first-token-latency / KV-cache telemetry (S5)
-- 5 dimension plugins → 19 score keys
-- `scipy.stats.beta` Beta-Binomial scoring + sandwich normalization + HELM MWR
-- Seeded determinism (verified bit-identical at 30 / 1800 / 7200 ticks)
-
-## Quick start
+From the repository root with Python 3.11 or later, install the package and check its simulation code for unmanaged random number calls.
 
 ```bash
-pip install -e .[dev]
-pytest tests/ -q                                 # 621 tests / ~5 s
+python -m pip install -e .
+project-utopia-rng-audit
 ```
 
-### Reproducibility check
+### Reproducibility
 
-```bash
-project-utopia-rng-audit                         # Asserts zero unmanaged RNG calls
-project-utopia-determinism --tier 1              # Tier 1 (30 ticks, ~1 s)
-project-utopia-determinism --tier 2              # Tier 2 (1800 ticks, ~2 s)
-project-utopia-determinism --tier 3              # Tier 3 (7200 ticks, ~2 m)
-```
+`project-utopia-determinism --tier 1` compares two 60-tick runs with the same seed. At revision `8bebfe8`, startup fails when the harness assigns `memory_store` to `Services`. The E1 fallback command below can still write 19 rows with zero raw scores after this failure. Those rows cannot establish model performance.
 
-Expected hashes (seed `0xC0FFEE`, scenario `temperate_plains`):
-- Tier 1 → `e006ea96…`
-- Tier 2 → `e99d4fcb…`
-- Tier 3 → `87ecd82b…`
-
-### Paper experiment runs
+### Paper Experiments
 
 ```bash
 project-utopia run --experiment E1 \
-  --scenarios temperate_plains,fortified_basin \
-  --seeds 0xC0FFEE,0xBEEF \
-  --duration-sec 30 \
-  --out output/paper-py/E1.ndjson
+  --cells FB --scenarios temperate_plains \
+  --seeds 0xC0FFEE --duration-sec 5 \
+  --out output/paper-py/E1-fallback.ndjson
 ```
 
 Available experiments: `E1` (hierarchical vs flat baseline), `E3` (9-cell cross-vendor matrix), `E6` (schema failure profile). Output schema: one row per (experiment, cellId, scenario, seed, dim) with raw / normalized / sandwichNorm / bayesianMean / bayesianCi95.
 
-### Optional: live LLM
+### Live Model Configuration
 
-Configure an LLM via `litellm` env vars (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, etc.) and wire the `LLMClient` adapter into the harness. See `project_utopia/simulation/ai/llm/llm_client.py` for the `litellm.acompletion` wrapper.
+The CLI uses the fallback adapter by default. For a live run, configure the endpoint and model in the [environment template](.env.example) and pass `--llm-adapter llm-client`.
 
-## Architecture (one screen)
+## Architecture
 
 ```
                    ┌─────────────── 4 LLM decision channels ───────────────┐
@@ -133,7 +116,7 @@ project_utopia/
 ├── cli/                     Typer CLI (project-utopia run)
 └── tools/audit/             determinism_check, rng_coverage_report
 
-tests/                       621 tests across 59 files, ~5 s wall (pytest)
+tests/                       pytest suite
 tools/audit/                 generate_figures (matplotlib), validate_croissant, js_vs_py_correlation (historical)
 metadata/                    croissant.json (NeurIPS D&B 1.0)
 docs/ai-research/            paper source (LaTeX), framework, design-audit, conventions, surveys
@@ -152,4 +135,8 @@ docs/ai-research/            paper source (LaTeX), framework, design-audit, conv
 
 ## License
 
-Apache 2.0 / MIT. See `LICENSE`.
+The [package metadata](pyproject.toml) declares MIT.
+
+## Research Notes
+
+[Paper framework](docs/ai-research/paper-framework.md) · [Python port design](docs/ai-research/python-migration-conventions.md) · [Design audit](docs/ai-research/design-audit-decisions.md)

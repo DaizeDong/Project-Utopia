@@ -7,6 +7,8 @@
 
 ## [Unreleased] — refactor/academic-benchmark — Round 5 simplification
 
+- Updated the benchmark overview in English and Chinese and documented the Tier 1 startup failure.
+
 ### Round 5 simplification (2026-05-10)
 
 **Audit-first round.** Performed an end-to-end audit of the animal / visitor / event subsystems (Cuts 1–3) before touching code. Audit findings:
